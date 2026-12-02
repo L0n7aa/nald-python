@@ -1,0 +1,8 @@
+# Equilibration step @@NAME@@: reads ${datafile}, writes @@WRITE@@
+variable        random equal random(10000000,99999999,@@LAMMPS_SEED@@)
+variable        seed equal round(v_random)
+include         @@SYSTEM@@
+
+@@LINES@@
+
+write_data      @@WRITE@@ nocoeff

@@ -20,7 +20,52 @@ KG_PRESET = {
                           "pair_style lj/cut 2.5", "pair_modify shift yes"],
     "forcefield.coefficients": ["mass * 1.0", "bond_coeff 1 30.0 1.5 1.0 1.0",
                                 "pair_coeff * * 1.0 1.0 2.5"],
+    # réglages NALD historiques du KG (utilisés si le YAML ne les précise pas)
+    "nald.hessian.displacement": 1e-6,
+    "nald.affine.delta": 1e-6,
+    "nald.affine.scheme": "forward",       # "centered" pour la différence centrée
+    "nald.affine.channels": ["xz"],
 }
+
+
+# used when model.equilibrated = false
+KG_PROTOCOL = (
+    ("pushoff", "molecules_bonds.data", "end.data", (
+        "neighbor 0.5 bin", "neigh_modify every 1 delay 0 check yes", "comm_modify cutoff 3.0",
+        "thermo 1000", "thermo_style custom step temp pe ke etotal press density",
+        "velocity all create {T} ${seed} mom yes rot no dist gaussian",
+        "pair_style soft 1.0", "pair_coeff * * 1.0",
+        "variable A equal ramp(1.0,100.0)", "fix adapt all adapt 1 pair soft a * * v_A",
+        "fix int all nve/limit 0.01", "fix lang all langevin {T} {T} 1.0 ${seed}",
+        "timestep 0.001", "run 50000",
+        "unfix adapt", "unfix int", "unfix lang",
+        "pair_style lj/cut 2.5", "pair_modify shift yes", "pair_coeff * * 1.0 1.0 2.5",
+        "timestep 0.00001",
+        "fix int all nve/limit 0.001", "fix lang all langevin {T} {T} 1.0 ${seed}",
+        "run 50000", "unfix int", "unfix lang",
+        "timestep 0.0001",
+        "fix int all nve/limit 0.005", "fix lang all langevin {T} {T} 1.0 ${seed}",
+        "run 50000", "unfix int", "unfix lang",
+        "timestep 0.001",
+        "dump traj all custom 1000 trajectory.lammpstrj id mol type x y z ix iy iz",
+        "dump_modify traj sort id",
+        "fix NPH all nph iso 0.0 0.0 1.0", "fix Langevin all langevin {T} {T} 1.0 ${seed}",
+        "run 50000", "unfix NPH", "unfix Langevin", "undump traj")),
+    ("cool", "end.data", "end_cool.data", (
+        "neighbor 0.4 bin", "neigh_modify every 1 delay 1 check yes",
+        "thermo 50000", "thermo_style custom step temp etotal pe ke press density",
+        "timestep 0.005",
+        "fix NPT1 all npt temp 1.0 1.0 1.0 iso 0.0 0.0 1", "run 100000", "unfix NPT1",
+        "fix NPT2 all npt temp 1.0 {T} 1.0 iso 0.0 0.0 1", "run 100000", "unfix NPT2",
+        "fix NPT3 all npt temp {T} {T} 1.0 iso 0.0 0.0 1", "run 200000", "unfix NPT3")),
+    ("thermalize", "end_cool.data", "end_Hessian.data", (      # instantané thermique pour le Hessien
+        "neighbor 0.5 bin", "neigh_modify every 10 delay 0 check no",
+        "thermo 1000", "thermo_style custom step temp etotal pe ke press density",
+        "timestep 0.001",
+        "fix NPH all nph iso 0.0 0.0 1", "fix Langevin all langevin {T} {T} 1.0 ${seed}",
+        "fix Recenter all recenter INIT INIT INIT", "run 10000", "unfix NPH", "unfix Langevin")),
+)
+
 _MISSING = object()
 
 
@@ -33,6 +78,7 @@ class Config:
     interactive: bool
     output_dir: Optional[str]
     keep_scripts: bool
+    lammps_seed: int                     # graine du RNG de LAMMPS (vitesses initiales, Langevin)
     lammps_exe: Optional[str]
     n_procs: int
     max_jobs: int
@@ -49,10 +95,12 @@ class Config:
     atom_style: str
     styles: Tuple[str, ...]
     coefficients: Tuple[str, ...]
+    protocol: tuple                      # étapes d'équilibrage (vide si le système est fourni)
     # NALD parameters
     hessian_style: str
     hessian_displacement: float
     hessian_binary: bool
+    scheme: str                          # centered | forward
     delta: float
     channels: Tuple[str, ...]
 
@@ -121,7 +169,7 @@ def load_config(path):
         return get(f"model.{key}", preset.get(key, _MISSING))
 
     seed, out_dir = get("run.seed", None), get("run.output_dir", None)
-    channels = tuple(get("nald.affine.channels", list(ALL_CHANNELS)))
+    channels = tuple(get("nald.affine.channels", preset.get("nald.affine.channels", list(ALL_CHANNELS))))
     raw_data = get("model.data_file", None if generate else _MISSING)
 
     cfg = Config(
@@ -131,6 +179,7 @@ def load_config(path):
         interactive=bool(get("run.interactive", False)),
         output_dir=None if out_dir is None else resolve(str(out_dir)),
         keep_scripts=bool(get("output.keep_scripts", False)),
+        lammps_seed=int(get("run.lammps_seed", 58545769)),
         lammps_exe=get("lammps.executable", None),
         n_procs=int(get("executor.n_procs", 1)),
         max_jobs=int(get("executor.max_parallel_jobs", 1)),
@@ -147,10 +196,13 @@ def load_config(path):
         coefficients=_commands(get("model.forcefield.coefficients",
                                    preset.get("forcefield.coefficients", [])),
                                COEFF_CMDS, "forcefield.coefficients"),
+        protocol=KG_PROTOCOL if generate else (),
         hessian_style=str(get("nald.hessian.style", "regular")),
-        hessian_displacement=float(get("nald.hessian.displacement", 1e-8)),
+        hessian_displacement=float(get("nald.hessian.displacement",
+                                       preset.get("nald.hessian.displacement", 1e-8))),
         hessian_binary=bool(get("nald.hessian.binary", False)),
-        delta=float(get("nald.affine.delta", 1e-5)),
+        scheme=str(get("nald.affine.scheme", preset.get("nald.affine.scheme", "centered"))),
+        delta=float(get("nald.affine.delta", preset.get("nald.affine.delta", 1e-5))),
         channels=channels,
     )
 
@@ -158,6 +210,8 @@ def load_config(path):
         raise SystemExit(f"data_file not found: {cfg.data_file}")
     if cfg.hessian_style not in ("regular", "eskm"):
         raise SystemExit("nald.hessian.style must be 'regular' or 'eskm'")
+    if cfg.scheme not in ("centered", "forward"):
+        raise SystemExit("nald.affine.scheme must be 'centered' or 'forward'")
     if not channels or any(c not in ALL_CHANNELS for c in channels):
         raise SystemExit(f"nald.affine.channels invalide (valides: {ALL_CHANNELS})")
     if min(cfg.n_runs, cfg.n_procs, cfg.max_jobs, cfg.n_molecules, cfg.n_atoms) < 1 \
