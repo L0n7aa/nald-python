@@ -1,18 +1,18 @@
 # python -m nald.cli run config.yaml
 run:
-  name: kg_reference
+  name: kg_reference_v2
   seed: 12345            
   n_runs: 1
   # output_dir: Data     
 
 model:
-  type: atomistic # kremer_grest or atomistic
-  generate: false # true if using kremer_grest for now
+  type: kremer_grest # kremer_grest or atomistic
+  generate: true # true if using kremer_grest for now
   n_molecules: 50
   n_atoms: 50
   temperature: 1
   density: 0.1    
-  data_file: data.rst.300
+  data_file: None
   units: real
   atom_style: full
   forcefield:

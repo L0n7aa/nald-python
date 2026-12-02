@@ -14,7 +14,7 @@ from nald.model.paths import create_run_dir
 
 def new_run(cfg):
     hdr = read_header(cfg.data_file) if not cfg.generate else None
-    paths = create_run_dir(cfg, n_atoms=hdr["counts"].get("atoms") if hdr else None)
+    paths = create_run_dir(cfg)
     return hdr, paths
 
 
@@ -33,7 +33,7 @@ def run_single(cfg, raw, index=0):
 
     hdr, paths = new_run(cfg)
     if cfg.generate:
-        structure(cfg, paths, show=cfg.interactive, attempt=0)
+        structure(cfg, paths, attempt=0)
 
     lmp_scripts(cfg, raw, paths, hdr=hdr, run_index=index)   # prepare + exécution
     if cfg.model_type != "kremer_grest":

@@ -2,7 +2,7 @@ import numpy as np
 
 from nald.model.ini import SystemGenerator
 from nald.model.show_data import load_data, save_data, visualization
-from NALD.nald.model.convert_data_bond import convert
+from nald.model.convert_data_bond import convert
 
 
 def structure(cfg, paths, attempt=0):
