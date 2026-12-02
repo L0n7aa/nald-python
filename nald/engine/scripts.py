@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+import os
 
 from nald.engine.render import num, render
 
@@ -17,11 +18,11 @@ class Job:
 
 def build_pipeline(cfg, raw_dir="raw", system_in="inputs/system.in"):
     scripts = {"system.in": render("system.in", UNITS=cfg.units, ATOM_STYLE=cfg.atom_style,
-                                   FORCEFIELD="\n".join(cfg.styles),
+                                   FORCEFIELD="\n".join(cfg.styles), DATA_FILE=cfg.data_file,
                                    COEFFICIENTS="\n".join(cfg.coefficients))}
     jobs = []
 
-    data = cfg.data_file
+    data = cfg.data_file or os.path.join(raw_dir, "molecules_bond.data")
     for name, read, write, lines in cfg.protocol:
         scripts[f"{name}.in"] = render(
             "step.in", NAME=name, SYSTEM=system_in, LAMMPS_SEED=cfg.lammps_seed, WRITE=write,
@@ -36,7 +37,7 @@ def build_pipeline(cfg, raw_dir="raw", system_in="inputs/system.in"):
         if ch in SCALE_AXIS:
             blocks.append(render("channel_scale.in", AXIS=SCALE_AXIS[ch], HIGH=num(high), **common))
         else:
-            blocks.append(render("channel_tilt.in", LEN=TILT_LENGTH[ch], BACK=num(-high), **common))
+            blocks.append(render("channel_tilt.in", LEN=TILT_LENGTH[ch], **{k: v for k, v in common.items() if k != "LOW"}))
 
     kspace = [l for l in cfg.styles if l.split()[0] in ("kspace_style", "kspace_modify")]
     scripts["affine.in"] = render("affine.in", SYSTEM=system_in, DELTA=num(cfg.delta),
