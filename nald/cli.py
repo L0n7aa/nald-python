@@ -1,39 +1,44 @@
 """python -m nald.cli run config.yaml     (or: nald run config.yaml after pip install -e .)
 """
-
 import argparse
 import dataclasses
 import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-import matplotlib
-
 
 from nald.config import load_config
-from NALD.nald.engine.datafile import read_header
+from nald.engine.datafile import read_header
 from nald.model.paths import create_run_dir
+
+
+def new_run(cfg):
+    hdr = read_header(cfg.data_file) if not cfg.generate else None
+    paths = create_run_dir(cfg, n_atoms=hdr["counts"].get("atoms") if hdr else None)
+    return hdr, paths
 
 
 def run_single(cfg, raw, index=0):
     if cfg.seed is not None:
         cfg = dataclasses.replace(cfg, seed=cfg.seed + index)
 
-    hdr = read_header(cfg.data_file) if not cfg.generate else None
-    paths = create_run_dir(cfg, n_atoms=hdr["counts"].get("atoms") if hdr else None)
+    if not cfg.interactive:
+        import matplotlib
+        matplotlib.use("Agg") 
 
     from nald.model.structure import structure
-    from NALD.nald.engine.lammps_scripts import main as lmp_scripts, save_provenance
+    from nald.engine.lammps_scripts import main as lmp_scripts
     from nald.diagonalization.scripts_diag import main as diag
     from nald.modulus.modulus import compute as mod
 
-    attempt = 0
+    hdr, paths = new_run(cfg)
     if cfg.generate:
-        structure(cfg, paths, show=cfg.interactive, attempt=attempt)
+        structure(cfg, paths, show=cfg.interactive, attempt=0)
 
-    save_provenance(paths.run_dir, cfg, raw, run_index=index)
-
-    lmp_scripts(cfg, paths)
+    lmp_scripts(cfg, raw, paths, hdr=hdr, run_index=index)   # prepare + exécution
+    if cfg.model_type != "kremer_grest":
+        print(f"Done. LAMMPS outputs in {paths.run_dir}/raw (the analysis is not implemented for this model yet)")
+        return
     diag(cfg, paths)
     mod(paths)
     print(f"Done. Results in {paths.run_dir}")
@@ -57,6 +62,7 @@ def run_batch(cfg, config_path):
         for i, rc in ex.map(one, range(cfg.n_runs)):
             print(f"run {i} : {'OK' if rc == 0 else f'ERROR (code {rc}), see Logs/run_{i}.log'}")
 
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="nald")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -76,5 +82,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    matplotlib.use("Agg")
     main()

@@ -20,10 +20,10 @@ KG_PRESET = {
                           "pair_style lj/cut 2.5", "pair_modify shift yes"],
     "forcefield.coefficients": ["mass * 1.0", "bond_coeff 1 30.0 1.5 1.0 1.0",
                                 "pair_coeff * * 1.0 1.0 2.5"],
-    # réglages NALD historiques du KG (utilisés si le YAML ne les précise pas)
+    # used from Kg
     "nald.hessian.displacement": 1e-6,
     "nald.affine.delta": 1e-6,
-    "nald.affine.scheme": "forward",       # "centered" pour la différence centrée
+    "nald.affine.scheme": "forward",
     "nald.affine.channels": ["xz"],
 }
 
@@ -58,7 +58,7 @@ KG_PROTOCOL = (
         "fix NPT1 all npt temp 1.0 1.0 1.0 iso 0.0 0.0 1", "run 100000", "unfix NPT1",
         "fix NPT2 all npt temp 1.0 {T} 1.0 iso 0.0 0.0 1", "run 100000", "unfix NPT2",
         "fix NPT3 all npt temp {T} {T} 1.0 iso 0.0 0.0 1", "run 200000", "unfix NPT3")),
-    ("thermalize", "end_cool.data", "end_Hessian.data", (      # instantané thermique pour le Hessien
+    ("thermalize", "end_cool.data", "end_Hessian.data", (   
         "neighbor 0.5 bin", "neigh_modify every 10 delay 0 check no",
         "thermo 1000", "thermo_style custom step temp etotal pe ke press density",
         "timestep 0.001",
@@ -78,7 +78,7 @@ class Config:
     interactive: bool
     output_dir: Optional[str]
     keep_scripts: bool
-    lammps_seed: int                     # graine du RNG de LAMMPS (vitesses initiales, Langevin)
+    lammps_seed: int
     lammps_exe: Optional[str]
     n_procs: int
     max_jobs: int
@@ -95,12 +95,12 @@ class Config:
     atom_style: str
     styles: Tuple[str, ...]
     coefficients: Tuple[str, ...]
-    protocol: tuple                      # étapes d'équilibrage (vide si le système est fourni)
+    protocol: tuple
     # NALD parameters
     hessian_style: str
     hessian_displacement: float
     hessian_binary: bool
-    scheme: str                          # centered | forward
+    scheme: str  # centered | forward
     delta: float
     channels: Tuple[str, ...]
 
