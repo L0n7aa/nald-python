@@ -2,14 +2,12 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 
-# TODO use path 
 def load_data(path):
     molecules = np.load(path)          
     n_molecules, n_atoms, _ = molecules.shape
     return molecules, n_molecules, n_atoms
 
 
-# TODO use cfg 
 def save_data(molecules, n_molecules, n_atoms, atom_path):
     #  CSV export  
     ids_molecule = np.repeat(np.arange(n_molecules), n_atoms)

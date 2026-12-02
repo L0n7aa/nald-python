@@ -44,6 +44,7 @@ def save_provenance(run_dir, cfg, raw, **extra):
     with open(os.path.join(run_dir, "config.resolved.yaml"), "w") as f:
         yaml.safe_dump(info, f, sort_keys=False)
 
+# TODO : prepare has to generate lammps scripts in every case
 def prepare(cfg, raw, run_dir, hdr=None):
     """Write LAMMPS scripts."""
     if hdr is None:
@@ -78,22 +79,15 @@ def prepare(cfg, raw, run_dir, hdr=None):
     print(f"To run them by hand:  sh {os.path.join(run_dir, 'commands.sh')}")
     return jobs
 
-# TODO use Path and Config object
-def main(cfg, raw, paths, hdr, threads=1):
-    script_dir = os.path.dirname(os.path.abspath(__file__))
 
+def main(cfg, raw, paths, hdr, threads=1):
     variables = dict(T=cfg.temperature, id=paths.run_id, N_atoms=cfg.n_atoms,
                      N_molecules=cfg.n_molecules, dir_name=paths.run_dir)
-    # for label, rel in STEPS:
-    #     print(f"[run {paths.run_id}] {label}...", flush=True)
-    #     run_lammps(os.path.join(script_dir, rel), variables, cfg.n_procs, threads, cfg.lammps_exe,
-    #                cwd=paths.run_dir,
-    #                log=os.path.join(paths.run_dir, f"log.{os.path.basename(rel)}.lammps"))
     jobs = prepare(cfg, raw, paths.run_dir, hdr=hdr)
     for job in jobs:
         print(f"[{job.name}] running...", flush=True)
         try:
-            run_lammps(job.script, {}, cfg.n_procs, 1, cfg.lammps_exe, cwd=paths.run_dir, log=job.log)
+            run_lammps(job.script, variables, cfg.n_procs, 1, cfg.lammps_exe, cwd=paths.run_dir, log=job.log)
         except Exception:
             print(f"Échec de '{job.name}': scripts conservés dans {os.path.join(paths.run_dir, 'inputs')}")
             raise

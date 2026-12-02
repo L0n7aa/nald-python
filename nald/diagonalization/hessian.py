@@ -14,7 +14,6 @@ def organize(dim, old_hessian, new_hessian):
             # Flush every 1000 rows to keep disk I/O steady
             if (row + 1) % 1000 == 0:
                 hessian.flush()
-                print(f"Row {row + 1}/{dim} written", flush=True)
 
     hessian.flush()
     del hessian
