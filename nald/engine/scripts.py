@@ -18,7 +18,7 @@ class Job:
 
 def build_pipeline(cfg, raw_dir="raw", system_in="inputs/system.in"):
     scripts = {"system.in": render("system.in", UNITS=cfg.units, ATOM_STYLE=cfg.atom_style,
-                                   FORCEFIELD="\n".join(cfg.styles), DATA_FILE=cfg.data_file,
+                                   FORCEFIELD="\n".join(cfg.styles), 
                                    COEFFICIENTS="\n".join(cfg.coefficients))}
     jobs = []
 

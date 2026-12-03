@@ -6,5 +6,5 @@ atom_style      @@ATOM_STYLE@@
 
 @@FORCEFIELD@@
 
-read_data       @@DATA_FILE@@
+read_data       ${datafile}
 @@COEFFICIENTS@@

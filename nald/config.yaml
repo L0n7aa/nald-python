@@ -13,11 +13,11 @@ model:
   temperature: 1
   density: 0.1    
   data_file: None
-  units: real
-  atom_style: full
-  forcefield:
-    styles: []
-    coefficients: []     
+  # units: real
+  # atom_style: bond
+  # forcefield:
+  #   styles: []
+  #   coefficients: []     
 
 lammps:
   executable: null

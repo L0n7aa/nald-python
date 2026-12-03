@@ -1,4 +1,4 @@
-"python -m nald.verify  RUN_A  RUN_B  [--rtol 1e-6] [--atol 1e-10] [--only moduli]"
+"python -m nald.verify  RUN_A  RUN_B  [--rtol 1e-6] [--atol 1e-10] [--only moduli] [--skip-params]"
 
 import argparse
 import os
@@ -7,15 +7,18 @@ import sys
 import numpy as np
 import yaml
 
+# (stage, candidate paths, kind). Candidates are tried in order, in EACH run directory: the first is the
+# current layout (LAMMPS outputs in raw/), the next ones the old layout. This allows comparing an old
+# run (reference) with a new one, as well as two new runs.
 CHECKS = [
-    ("generation", "atoms.csv", "bytes"),
-    ("lammps", "volume.dat", "num"),
-    ("lammps", "AF.dat", "af"),
-    ("hessian", "hessian.npy", "npy"),
-    ("diag", "eigenvalues.npy", "npy"),
-    ("diag", "eigen_gamma.npy", "eigen_gamma"),
-    ("moduli", "Gp.npy", "npy"),
-    ("moduli", "Gdp.npy", "npy"),
+    ("generation", ("atoms.csv",), "bytes"),
+    ("lammps", ("raw/volume.dat", "volume.dat"), "num"),
+    ("lammps", ("raw/Xi_xz.dat", "AF.dat"), "af"),       # xz channel = the historical affine force
+    ("hessian", ("hessian.npy",), "npy"),
+    ("diag", ("eigenvalues.npy",), "npy"),
+    ("diag", ("eigen_gamma.npy",), "eigen_gamma"),
+    ("moduli", ("Gp.npy",), "npy"),
+    ("moduli", ("Gdp.npy",), "npy"),
 ]
 
 OPTIONAL = {"hessian.npy"}
@@ -23,7 +26,7 @@ OPTIONAL = {"hessian.npy"}
 HINTS = {
     "generation": "different initial systems: check seed_used, density, n_atoms, and git commit.",
     "lammps": "same initial system but different dynamics: different number of MPI/thread cores, "
-              "LAMMPS version, or machine (MD is chaotic).",
+              "LAMMPS version, machine or LAMMPS scripts (MD is chaotic).",
     "hessian": "same LAMMPS output but different Hessian: organize()/symmetrizing() or LAMMPS version.",
     "diag": "same Hessian but different spectrum: SciPy/LAPACK version or modified solver.",
     "moduli": "same modes but different G', G'': modulus.py or frequency parameters modified.",
@@ -44,6 +47,15 @@ def _load(path, kind):
         data = np.load(path)
         return {"eigenvalues": data[:, 0], "Gamma sum": np.array([data[:, 1].sum()])}
     raise ValueError(kind)
+
+
+def _find(run_dir, names):
+    """First existing candidate path in run_dir, or None."""
+    for name in names:
+        path = os.path.join(run_dir, name)
+        if os.path.exists(path):
+            return path
+    return None
 
 
 def _compare(a, b, rtol, atol):
@@ -102,7 +114,7 @@ def check_provenance(dir_a, dir_b):
     return ok
 
 
-def verify(dir_a, dir_b, rtol=1e-6, atol=1e-10, only=None):
+def verify(dir_a, dir_b, rtol=1e-6, atol=1e-10, only=None, skip_params=False):
     for d in (dir_a, dir_b):
         if not os.path.isdir(d):
             print(f"Directory not found: {d}")
@@ -110,18 +122,23 @@ def verify(dir_a, dir_b, rtol=1e-6, atol=1e-10, only=None):
 
     print(f"A: {dir_a}\nB: {dir_b}\ntolerances: rtol={rtol:g}, atol={atol:g}\n")
     print("Parameters:")
-    config_ok = check_provenance(dir_a, dir_b)
+    if skip_params:                                    # e.g. old reference vs new run: config formats differ
+        print("  comparison skipped (--skip-params)\n")
+        config_ok = None
+    else:
+        config_ok = check_provenance(dir_a, dir_b)
 
     print(f"{'stage':<11}{'file':<18}{'quantity':<18}{'status':<7}{'abs diff':>12}{'rel diff':>12}")
     first_bad = None
     all_ok = True
-    for stage, fname, kind in CHECKS:
+    for stage, names, kind in CHECKS:
         if only and stage not in only:
             continue
-        pa, pb = os.path.join(dir_a, fname), os.path.join(dir_b, fname)
-        ea, eb = os.path.exists(pa), os.path.exists(pb)
+        fname = names[0]                               # name shown in the table
+        pa, pb = _find(dir_a, names), _find(dir_b, names)
+        ea, eb = pa is not None, pb is not None
         if not ea and not eb:
-            continue                                   
+            continue
         if ea != eb and fname in OPTIONAL:
             print(f"{stage:<11}{fname:<18}{'-':<18}{'SKIP':<7}  optional file present in only one directory")
             continue
@@ -135,6 +152,9 @@ def verify(dir_a, dir_b, rtol=1e-6, atol=1e-10, only=None):
             print(f"{stage:<11}{fname:<18}{'-':<18}{'FAIL':<7}  unable to read ({exc})")
             all_ok, first_bad = False, first_bad or stage
             continue
+        rel_a, rel_b = os.path.relpath(pa, dir_a), os.path.relpath(pb, dir_b)
+        if rel_a != rel_b:
+            print(f"{'':<11}(A: {rel_a} | B: {rel_b})")
         for label in da:
             ok, max_abs, max_rel = _compare(da[label], db[label], rtol, atol)
             status = "OK" if ok else "FAIL"
@@ -163,9 +183,11 @@ def main(argv=None):
     ap.add_argument("--only", default=None,
                     help="stages to compare, comma-separated "
                          "(generation,lammps,hessian,diag,moduli). E.g.: --only moduli")
+    ap.add_argument("--skip-params", action="store_true",
+                    help="do not compare config.resolved.yaml (useful against a run made with an old config format)")
     args = ap.parse_args(argv)
     only = set(args.only.split(",")) if args.only else None
-    return verify(args.run_a, args.run_b, args.rtol, args.atol, only)
+    return verify(args.run_a, args.run_b, args.rtol, args.atol, only, args.skip_params)
 
 
 if __name__ == "__main__":
