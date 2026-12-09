@@ -103,6 +103,9 @@ class Config:
     scheme: str  # centered | forward
     delta: float
     channels: Tuple[str, ...]
+    legacy_gamma_fix: bool
+    zero_tol: float 
+    finite_size_cut: Optional[float]
 
     @property
     def dim(self):
@@ -169,6 +172,7 @@ def load_config(path):
         return get(f"model.{key}", preset.get(key, _MISSING))
 
     seed, out_dir = get("run.seed", None), get("run.output_dir", None)
+    fs_cut = get("nald.modes.finite_size_cut", preset.get("nald.modes.finite_size_cut"))
     channels = tuple(get("nald.affine.channels", preset.get("nald.affine.channels", list(ALL_CHANNELS))))
     raw_data = get("model.data_file", None if generate else _MISSING)
 
@@ -204,6 +208,9 @@ def load_config(path):
         scheme=str(get("nald.affine.scheme", preset.get("nald.affine.scheme", "centered"))),
         delta=float(get("nald.affine.delta", preset.get("nald.affine.delta", 1e-5))),
         channels=channels,
+        legacy_gamma_fix=bool(get("nald.modes.legacy_gamma_fix", False)),
+        zero_tol=float(get("nald.modes.zero_tol", 1e-5)),
+        finite_size_cut=None if fs_cut is None else float(fs_cut),
     )
 
     if cfg.data_file and (not os.path.isfile(cfg.data_file) or " " in os.path.basename(cfg.data_file)):

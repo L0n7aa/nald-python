@@ -35,12 +35,12 @@ def run_single(cfg, raw, index=0):
     if cfg.generate:
         structure(cfg, paths, attempt=0)
 
-    lmp_scripts(cfg, raw, paths, hdr=hdr, run_index=index)   # prepare + exécution
+    lmp_scripts(cfg, raw, paths, hdr=hdr, run_index=index)
     if cfg.model_type != "kremer_grest":
         print(f"Done. LAMMPS outputs in {paths.run_dir}/raw (the analysis is not implemented for this model yet)")
         return
     diag(cfg, paths)
-    mod(paths)
+    mod(cfg, paths)
     print(f"Done. Results in {paths.run_dir}")
 
 
