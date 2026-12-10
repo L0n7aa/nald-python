@@ -32,12 +32,13 @@ def build_pipeline(cfg, raw_dir="raw", system_in="inputs/system.in"):
 
     low, high = (-0.5, 0.5) if cfg.scheme == "centered" else (0.0, 1.0)
     blocks = []
+    suffix = "centered" if cfg.scheme == "centered" else "forward"
     for i, ch in enumerate(cfg.channels):
         common = dict(CH=ch, RAW=raw_dir, FILEMODE="file" if i == 0 else "append", LOW=num(low))
         if ch in SCALE_AXIS:
-            blocks.append(render("channel_scale.in", AXIS=SCALE_AXIS[ch], **{k: v for k, v in common.items() if k in {"CH", "DELTA", "FILEMODE", "RAW"}}))
+            blocks.append(render(f"channel_scale_{suffix}.in", AXIS=SCALE_AXIS[ch], **{k: v for k, v in common.items() if k in {"CH", "DELTA", "FILEMODE", "RAW"}}))
         else:
-            blocks.append(render("channel_tilt.in", LEN=TILT_LENGTH[ch], **{k: v for k, v in common.items() if k != "LOW"}))
+            blocks.append(render(f"channel_tilt_{suffix}.in", LEN=TILT_LENGTH[ch], **{k: v for k, v in common.items() if k != "LOW"}))
 
     kspace = [l for l in cfg.styles if l.split()[0] in ("kspace_style", "kspace_modify")]
     scripts["affine.in"] = render("affine.in", SYSTEM=system_in, DELTA=num(cfg.delta),

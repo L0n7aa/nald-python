@@ -20,10 +20,6 @@ KG_PRESET = {
                           "pair_style lj/cut 2.5", "pair_modify shift yes"],
     "forcefield.coefficients": ["mass * 1.0", "bond_coeff 1 30.0 1.5 1.0 1.0",
                                 "pair_coeff * * 1.0 1.0 2.5"],
-    # used from Kg
-    "nald.hessian.displacement": 1e-6,
-    "nald.affine.delta": 1e-6,
-    "nald.affine.scheme": "forward",
 }
 
 
@@ -74,8 +70,6 @@ class Config:
     name: str
     seed: Optional[int]
     n_runs: int
-    interactive: bool
-    output_dir: Optional[str]
     keep_scripts: bool
     lammps_seed: int
     lammps_exe: Optional[str]
@@ -170,19 +164,16 @@ def load_config(path):
     def sysget(key):
         return get(f"model.{key}", preset.get(key, _MISSING))
 
-    seed, out_dir = get("run.seed", None), get("run.output_dir", None)
-    fs_cut = get("nald.modes.finite_size_cut", preset.get("nald.modes.finite_size_cut"))
+    seed = get("run.seed", None)
     raw_data = get("model.data_file", None if generate else _MISSING)
 
     cfg = Config(
         name=str(get("run.name", "nald")),
         seed=None if seed is None else int(seed),
         n_runs=int(get("run.n_runs", 1)),
-        interactive=bool(get("run.interactive", False)),
-        output_dir=None if out_dir is None else resolve(str(out_dir)),
-        keep_scripts=bool(get("output.keep_scripts", False)),
+        keep_scripts=bool(get("run.keep_scripts", False)),
         lammps_seed=int(get("run.lammps_seed", 58545769)),
-        lammps_exe=get("lammps.executable", None),
+        lammps_exe=get("executor.executable", None),
         n_procs=int(get("executor.n_procs", 1)),
         max_jobs=int(get("executor.max_parallel_jobs", 1)),
         model_type=mtype,
@@ -192,31 +183,30 @@ def load_config(path):
         n_atoms=int(get("model.n_atoms")),
         density=float(get("model.density", 0.1)),
         data_file=None if generate or raw_data is None else resolve(str(raw_data)),
-        units=str(sysget("units")),
-        atom_style=str(sysget("atom_style")),
+        units=str(get("model.units", "lj")),
+        atom_style=str(get("model.atom_style", "bond")),
         styles=_commands(sysget("forcefield.styles"), STYLE_CMDS, "forcefield.styles"),
         coefficients=_commands(get("model.forcefield.coefficients",
                                    preset.get("forcefield.coefficients", [])),
                                COEFF_CMDS, "forcefield.coefficients"),
         protocol=KG_PROTOCOL if generate else (),
-        hessian_style=str(get("nald.hessian.style", "regular")),
-        hessian_displacement=float(get("nald.hessian.displacement",
-                                       preset.get("nald.hessian.displacement", 1e-8))),
-        hessian_binary=bool(get("nald.hessian.binary", False)),
-        scheme=str(get("nald.affine.scheme", preset.get("nald.affine.scheme", "centered"))),
-        delta=float(get("nald.affine.delta", preset.get("nald.affine.delta", 1e-5))),
-        channels=tuple(get("lammps.channels", list(ALL_CHANNELS))),
-        legacy_gamma_fix=bool(get("nald.modes.legacy_gamma_fix", False)),
-        zero_tol=float(get("nald.modes.zero_tol", 1e-5)),
-        finite_size_cut=None if fs_cut is None else float(fs_cut),
+        hessian_style=str(get("nald_engine.hessian.style", "regular")),
+        hessian_displacement=float(get("nald_engine.hessian.displacement", 1e-6)),
+        hessian_binary=bool(get("nald_engine.hessian.binary", False)),
+        scheme=str(get("nald_engine.affine.scheme", "centered")),
+        delta=float(get("nald_engine.affine.delta", 1e-6)),
+        channels=tuple(get("nald_engine.affine.channels", list(ALL_CHANNELS))),
+        legacy_gamma_fix=bool(get("nald_engine.modes.legacy_gamma_fix", False)),
+        zero_tol=float(get("nald_engine.modes.zero_tol", 1e-5)),
+        finite_size_cut=get("nald_engine.modes.finite_size_cut", None),
     )
 
     if cfg.data_file and (not os.path.isfile(cfg.data_file) or " " in os.path.basename(cfg.data_file)):
         raise SystemExit(f"data_file not found: {cfg.data_file}")
     if cfg.hessian_style not in ("regular", "eskm"):
-        raise SystemExit("nald.hessian.style must be 'regular' or 'eskm'")
+        raise SystemExit("nald_engine.hessian.style must be 'regular' or 'eskm'")
     if cfg.scheme not in ("centered", "forward"):
-        raise SystemExit("nald.affine.scheme must be 'centered' or 'forward'")
+        raise SystemExit("nald_engine.affine.scheme must be 'centered' or 'forward'")
     if min(cfg.n_runs, cfg.n_procs, cfg.max_jobs, cfg.n_molecules, cfg.n_atoms) < 1 \
             or cfg.delta <= 0 or cfg.hessian_displacement <= 0 or cfg.density <= 0:
         raise SystemExit("config.yaml: integers, density, delta and displacement must be > 0")

@@ -1,9 +1,10 @@
 # python -m nald.cli run config.yaml
 run:
   name: kg_reference_v2
-  seed: 12345            
+  seed: 12345   
+  lammps_seed: 58545769         
   n_runs: 1
-  # output_dir: Data     
+  keep_scripts: true              # keeping LAMMPS script
 
 model:
   type: kremer_grest              # kremer_grest or atomistic
@@ -12,21 +13,29 @@ model:
   n_atoms: 50
   temperature: 1
   density: 0.1    
-  data_file: None
-  modes:
-    legacy_gamma_fix: false        # true : former empirical correction with gamma[low] = 65*np.abs(swp[low])
-    zero_tol: 1**(-5)             # |lambda| < zero_tol -> zero mode
-    finite_size_cut: 1.0          
-  # units: real
-  # atom_style: bond
-  # forcefield:
-  #   styles: []
-  #   coefficients: []     
+  data_file: null                 # null if generate is true 
+  units: lj                       # lj | real
+  atom_style: bond                # bond | full          
+  forcefield:
+    styles: ["bond_style fene", "special_bonds fene", "pair_style lj/cut 2.5", "pair_modify shift yes"]
+    coefficients: ["mass * 1.0", "bond_coeff 1 30.0 1.5 1.0 1.0", "pair_coeff * * 1.0 1.0 2.5"]     
 
-lammps:
-  executable: null
-  channels: ["xx", "yy", "zz", "xy", "xz", "yz"]
+nald_engine:
+  affine:
+    scheme: centered
+    delta: 1.0e-6
+    channels: ["xx", "yy", "zz", "xy", "xz", "yz"]
+  hessian:
+    style: regular
+    displacement: 1.0e-6
+    binary: false
+  modes:
+    legacy_gamma_fix: false       # true : former empirical correction with gamma[low] = 65*np.abs(swp[low])
+    zero_tol: 1.0e-5              # |lambda| < zero_tol -> zero mode
+    finite_size_cut: 1.0
 
 executor:
+  backend: local                  # later : local | mpi | slum
+  executable: null                # path/to/LAMMPS
   n_procs: 1
   max_parallel_jobs: 1
