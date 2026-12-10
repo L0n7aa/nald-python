@@ -8,7 +8,7 @@ run:
 model:
   type: kremer_grest              # kremer_grest or atomistic
   generate: true                  # true if using kremer_grest for now
-  n_molecules: 10
+  n_molecules: 50
   n_atoms: 50
   temperature: 1
   density: 0.1    
@@ -25,6 +25,7 @@ model:
 
 lammps:
   executable: null
+  channels: ["xx", "yy", "zz", "xy", "xz", "yz"]
 
 executor:
   n_procs: 1

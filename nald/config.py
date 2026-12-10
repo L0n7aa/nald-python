@@ -24,7 +24,6 @@ KG_PRESET = {
     "nald.hessian.displacement": 1e-6,
     "nald.affine.delta": 1e-6,
     "nald.affine.scheme": "forward",
-    "nald.affine.channels": ["xx", "yy", "zz", "xy", "xz", "yz"],
 }
 
 
@@ -173,7 +172,6 @@ def load_config(path):
 
     seed, out_dir = get("run.seed", None), get("run.output_dir", None)
     fs_cut = get("nald.modes.finite_size_cut", preset.get("nald.modes.finite_size_cut"))
-    channels = tuple(get("nald.affine.channels", preset.get("nald.affine.channels", list(ALL_CHANNELS))))
     raw_data = get("model.data_file", None if generate else _MISSING)
 
     cfg = Config(
@@ -207,7 +205,7 @@ def load_config(path):
         hessian_binary=bool(get("nald.hessian.binary", False)),
         scheme=str(get("nald.affine.scheme", preset.get("nald.affine.scheme", "centered"))),
         delta=float(get("nald.affine.delta", preset.get("nald.affine.delta", 1e-5))),
-        channels=channels,
+        channels=tuple(get("lammps.channels", list(ALL_CHANNELS))),
         legacy_gamma_fix=bool(get("nald.modes.legacy_gamma_fix", False)),
         zero_tol=float(get("nald.modes.zero_tol", 1e-5)),
         finite_size_cut=None if fs_cut is None else float(fs_cut),
@@ -219,8 +217,6 @@ def load_config(path):
         raise SystemExit("nald.hessian.style must be 'regular' or 'eskm'")
     if cfg.scheme not in ("centered", "forward"):
         raise SystemExit("nald.affine.scheme must be 'centered' or 'forward'")
-    if not channels or any(c not in ALL_CHANNELS for c in channels):
-        raise SystemExit(f"nald.affine.channels invalide (valides: {ALL_CHANNELS})")
     if min(cfg.n_runs, cfg.n_procs, cfg.max_jobs, cfg.n_molecules, cfg.n_atoms) < 1 \
             or cfg.delta <= 0 or cfg.hessian_displacement <= 0 or cfg.density <= 0:
         raise SystemExit("config.yaml: integers, density, delta and displacement must be > 0")
