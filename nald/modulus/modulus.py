@@ -39,11 +39,11 @@ def modif_gamma(swp, gamma, threshold):
 
 
 def read_affine_all(path, units, channels):
-    """Lit M_affine = d(sigma_ch)/d(gamma_ch) pour tous les canaux demandés."""
+    """Read M_affine = d(sigma_ch)/d(gamma_ch) for all channels."""
     if not os.path.exists(path):
         return {}
     if units not in PRESSURE_TO_ENERGY_DENSITY:
-        raise SystemExit(f"Pas de conversion d'unités pour '{units}'")
+        raise SystemExit(f"No unit conversion for '{units}'")
 
     table = {}
     with open(path) as f:
@@ -57,7 +57,7 @@ def read_affine_all(path, units, channels):
 
 
 def response(omega, lam, gamma, volume):
-    """Parties non-affines G'(w) et G''(w) pour nu = 1."""
+    """Non-affine part for nu = 1."""
     Gp = np.empty_like(omega)
     Gdp = np.empty_like(omega)
     for k, w in enumerate(omega):
@@ -102,12 +102,12 @@ def compute(cfg, paths):
     with open(paths.modes_report, "w") as f:
         yaml.safe_dump(report, f, sort_keys=False)
 
-    # Sauvegarde historique non-affine
+    # save for non-affine part
     np.save(paths.gp, np.column_stack([w_all, G_p]))
     np.save(paths.gdp, np.column_stack([w_all, G_dp]))
     np.save(paths.mode_class, codes)
 
-    # Sauvegarde séparée affine / non-affine / total pour chaque canal disponible
+    # separated save affine / non-affine / total for each channel
     if affine_all:
         cols = [w_all, G_p, G_dp]
         names = ["omega", "Mp_nonaffine", "Mdp_nonaffine"]
