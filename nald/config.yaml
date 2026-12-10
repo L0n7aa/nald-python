@@ -1,11 +1,15 @@
-# python -m nald.cli run config.yaml
+# python -m nald.cli run config.yaml or nald run config.yaml
+
+# General information about run
 run:
   name: kg_reference_v2
   seed: 12345   
   lammps_seed: 58545769         
   n_runs: 1
   keep_scripts: true              # keeping LAMMPS script
+  output_dir: Data
 
+# Model Layer : generates or imports the molecular system
 model:
   type: kremer_grest              # kremer_grest or atomistic
   generate: true                  # true if using kremer_grest for now
@@ -20,6 +24,7 @@ model:
     styles: ["bond_style fene", "special_bonds fene", "pair_style lj/cut 2.5", "pair_modify shift yes"]
     coefficients: ["mass * 1.0", "bond_coeff 1 30.0 1.5 1.0 1.0", "pair_coeff * * 1.0 1.0 2.5"]     
 
+# NALD Engine Layer : performs the Hessian, affine-force, modal and viscoelastic calculations
 nald_engine:
   affine:
     scheme: centered
@@ -34,6 +39,7 @@ nald_engine:
     zero_tol: 1.0e-5              # |lambda| < zero_tol -> zero mode
     finite_size_cut: 1.0
 
+# Executor Layer : decides where the calculation runs
 executor:
   backend: local                  # later : local | mpi | slum
   executable: null                # path/to/LAMMPS

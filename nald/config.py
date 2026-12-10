@@ -6,6 +6,7 @@ import yaml
 
 MODEL_TYPES = ("kremer_grest", "atomistic")
 ALL_CHANNELS = ("xx", "yy", "zz", "xy", "xz", "yz")
+DEFAULT_DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Data"))
 
 STYLE_CMDS = {"bond_style", "angle_style", "dihedral_style", "improper_style", "pair_style",
               "pair_modify", "special_bonds", "kspace_style", "kspace_modify", "dielectric",
@@ -66,40 +67,42 @@ _MISSING = object()
 
 @dataclass(frozen=True)
 class Config:
-    # execution
+    # run
     name: str
     seed: Optional[int]
+    lammps_seed: int
     n_runs: int
     keep_scripts: bool
-    lammps_seed: int
-    lammps_exe: Optional[str]
-    n_procs: int
-    max_jobs: int
-    # model
+    output_dir: str
+    # model layer
     model_type: str
     generate: bool
     temperature: str
     n_molecules: int
     n_atoms: int
     density: float
-    # LAMMPS system
     data_file: Optional[str]
     units: str
     atom_style: str
     styles: Tuple[str, ...]
     coefficients: Tuple[str, ...]
-    protocol: tuple
-    # NALD parameters
+    # nald engine layer
+    scheme: str  
+    delta: float
+    channels: Tuple[str, ...]
     hessian_style: str
     hessian_displacement: float
     hessian_binary: bool
-    scheme: str  # centered | forward
-    delta: float
-    channels: Tuple[str, ...]
     legacy_gamma_fix: bool
     zero_tol: float 
     finite_size_cut: Optional[float]
-
+    # executor layer
+    backend: str
+    lammps_exe: Optional[str]
+    n_procs: int
+    max_jobs: int
+    protocol: tuple
+    
     @property
     def dim(self):
         return 3 * self.n_atoms * self.n_molecules
@@ -168,14 +171,14 @@ def load_config(path):
     raw_data = get("model.data_file", None if generate else _MISSING)
 
     cfg = Config(
+        # run 
         name=str(get("run.name", "nald")),
         seed=None if seed is None else int(seed),
+        lammps_seed=int(get("run.lammps_seed", 58545769)),
         n_runs=int(get("run.n_runs", 1)),
         keep_scripts=bool(get("run.keep_scripts", False)),
-        lammps_seed=int(get("run.lammps_seed", 58545769)),
-        lammps_exe=get("executor.executable", None),
-        n_procs=int(get("executor.n_procs", 1)),
-        max_jobs=int(get("executor.max_parallel_jobs", 1)),
+        output_dir=str(get("run.output_dir", DEFAULT_DATA_DIR)),
+        # model layer
         model_type=mtype,
         generate=generate,
         temperature=str(get("model.temperature")),
@@ -187,18 +190,25 @@ def load_config(path):
         atom_style=str(get("model.atom_style", "bond")),
         styles=_commands(sysget("forcefield.styles"), STYLE_CMDS, "forcefield.styles"),
         coefficients=_commands(get("model.forcefield.coefficients",
-                                   preset.get("forcefield.coefficients", [])),
-                               COEFF_CMDS, "forcefield.coefficients"),
-        protocol=KG_PROTOCOL if generate else (),
-        hessian_style=str(get("nald_engine.hessian.style", "regular")),
-        hessian_displacement=float(get("nald_engine.hessian.displacement", 1e-6)),
-        hessian_binary=bool(get("nald_engine.hessian.binary", False)),
+                                           preset.get("forcefield.coefficients", [])),
+                                       COEFF_CMDS, "forcefield.coefficients"),
+        # nald engine layer  
         scheme=str(get("nald_engine.affine.scheme", "centered")),
         delta=float(get("nald_engine.affine.delta", 1e-6)),
         channels=tuple(get("nald_engine.affine.channels", list(ALL_CHANNELS))),
+        hessian_style=str(get("nald_engine.hessian.style", "regular")),
+        hessian_displacement=float(get("nald_engine.hessian.displacement", 1e-6)),
+        hessian_binary=bool(get("nald_engine.hessian.binary", False)),
         legacy_gamma_fix=bool(get("nald_engine.modes.legacy_gamma_fix", False)),
         zero_tol=float(get("nald_engine.modes.zero_tol", 1e-5)),
         finite_size_cut=get("nald_engine.modes.finite_size_cut", None),
+        # executor layer
+        backend=str(get("executor.backend", "local")),
+        lammps_exe=get("executor.executable", None),
+        n_procs=int(get("executor.n_procs", 1)),
+        max_jobs=int(get("executor.max_parallel_jobs", 1)),
+        protocol=KG_PROTOCOL if generate else (),
+        
     )
 
     if cfg.data_file and (not os.path.isfile(cfg.data_file) or " " in os.path.basename(cfg.data_file)):

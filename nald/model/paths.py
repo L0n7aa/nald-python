@@ -1,8 +1,6 @@
 import os
 from dataclasses import dataclass
 
-DEFAULT_DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Data"))
-
 _FILES = dict(
     atoms_csv="atoms.csv",
     molecules_npy="molecules_opt.npy",
@@ -36,7 +34,10 @@ class RunPaths:
 
 def create_run_dir(cfg):
     """create Data/run_<id>_<T>_<N_atoms>_<N_molecules> directory"""
-    data_dir = os.path.abspath(cfg.output_dir) if cfg.output_dir else DEFAULT_DATA_DIR
+    print("===================================")
+    print(cfg.output_dir)
+    print('=================================================================')
+    data_dir = os.path.abspath(cfg.output_dir) 
     os.makedirs(data_dir, exist_ok=True)
     run_id = len(os.listdir(data_dir))
     while True:

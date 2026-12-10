@@ -22,9 +22,8 @@ def run_single(cfg, raw, index=0):
     if cfg.seed is not None:
         cfg = dataclasses.replace(cfg, seed=cfg.seed + index)
 
-    if not cfg.interactive:
-        import matplotlib
-        matplotlib.use("Agg") 
+    import matplotlib
+    matplotlib.use("Agg") 
 
     from nald.model.structure import structure
     from nald.engine.lammps_scripts import main as lmp_scripts
