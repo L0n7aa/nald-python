@@ -24,7 +24,7 @@ KG_PRESET = {
     "nald.hessian.displacement": 1e-6,
     "nald.affine.delta": 1e-6,
     "nald.affine.scheme": "forward",
-    "nald.affine.channels": ["xz"],
+    "nald.affine.channels": ["xx", "yy", "zz", "xy", "xz", "yz"],
 }
 
 

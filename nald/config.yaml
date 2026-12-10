@@ -14,7 +14,7 @@ model:
   density: 0.1    
   data_file: None
   modes:
-    legacy_gamma_fix: true        # true : former empirical correction with gamma[low] = 65*np.abs(swp[low])
+    legacy_gamma_fix: false        # true : former empirical correction with gamma[low] = 65*np.abs(swp[low])
     zero_tol: 1**(-5)             # |lambda| < zero_tol -> zero mode
     finite_size_cut: 1.0          
   # units: real

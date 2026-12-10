@@ -35,7 +35,7 @@ def build_pipeline(cfg, raw_dir="raw", system_in="inputs/system.in"):
     for i, ch in enumerate(cfg.channels):
         common = dict(CH=ch, RAW=raw_dir, FILEMODE="file" if i == 0 else "append", LOW=num(low))
         if ch in SCALE_AXIS:
-            blocks.append(render("channel_scale.in", AXIS=SCALE_AXIS[ch], HIGH=num(high), **common))
+            blocks.append(render("channel_scale.in", AXIS=SCALE_AXIS[ch], **{k: v for k, v in common.items() if k in {"CH", "DELTA", "FILEMODE", "RAW"}}))
         else:
             blocks.append(render("channel_tilt.in", LEN=TILT_LENGTH[ch], **{k: v for k, v in common.items() if k != "LOW"}))
 

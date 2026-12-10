@@ -1,6 +1,4 @@
-import numpy as np
 import os
-import nald.config as config
 from dataclasses import dataclass
 
 DEFAULT_DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Data"))

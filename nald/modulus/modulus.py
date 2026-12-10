@@ -47,8 +47,8 @@ def build_report(lam, gamma, codes):
         sel = codes == code
         report[name] = {
             "count": int(sel.sum()),
-            "lambda": lam[sel],
-            "gamma": gamma[sel],
+            "lambda": [float(x) for x in lam[sel]],
+            "gamma": [float(x) for x in gamma[sel]],
         }
     return report
 
@@ -72,8 +72,8 @@ def compute(cfg, paths):
 
     w_all = np.exp(-15+ 0.1*np.arange(1,216)) 
 
-    G_p = response(w_all, swp, gamma_p, volume)
-    G_dp = response(w_all, s, gamma_dp, volume)
+    G_p, _ = response(w_all, swp, gamma_p, volume)
+    _, G_dp = response(w_all, s, gamma_dp, volume)
 
     np.save(paths.gp, np.column_stack([w_all, G_p]))
     np.save(paths.gdp, np.column_stack([w_all, G_dp]))
