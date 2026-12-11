@@ -18,6 +18,7 @@ _FILES = dict(
     gdp="Gdp.npy",
     mode_class="mode_class.npy",
     modes_report="modes_report.yaml",
+    stress_response="raw/stress_reponse.dat",
 )
 
 
@@ -34,9 +35,6 @@ class RunPaths:
 
 def create_run_dir(cfg):
     """create Data/run_<id>_<T>_<N_atoms>_<N_molecules> directory"""
-    print("===================================")
-    print(cfg.output_dir)
-    print('=================================================================')
     data_dir = os.path.abspath(cfg.output_dir) 
     os.makedirs(data_dir, exist_ok=True)
     run_id = len(os.listdir(data_dir))

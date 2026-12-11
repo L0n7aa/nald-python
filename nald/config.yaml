@@ -26,6 +26,7 @@ model:
 
 # NALD Engine Layer : performs the Hessian, affine-force, modal and viscoelastic calculations
 nald_engine:
+  solver: spectral                # spectral | resolvent
   affine:
     scheme: centered
     delta: 1.0e-6

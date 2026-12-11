@@ -87,6 +87,7 @@ class Config:
     styles: Tuple[str, ...]
     coefficients: Tuple[str, ...]
     # nald engine layer
+    solver: str
     scheme: str  
     delta: float
     channels: Tuple[str, ...]
@@ -193,6 +194,7 @@ def load_config(path):
                                            preset.get("forcefield.coefficients", [])),
                                        COEFF_CMDS, "forcefield.coefficients"),
         # nald engine layer  
+        solver=str(get("nald_engine.solver", "spectral")),
         scheme=str(get("nald_engine.affine.scheme", "centered")),
         delta=float(get("nald_engine.affine.delta", 1e-6)),
         channels=tuple(get("nald_engine.affine.channels", list(ALL_CHANNELS))),
