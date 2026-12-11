@@ -1,5 +1,7 @@
 import os
 import numpy as np
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
 import yaml
 
 ZERO, STABLE, FINITE_SIZE, UNSTABLE = 0, 1, 2, 3
@@ -55,6 +57,36 @@ def read_affine_all(path, units, channels):
     factor = PRESSURE_TO_ENERGY_DENSITY[units]
     return {ch: table[ch][ch] * factor for ch in channels if ch in table}
 
+def resolvent_response(H, xi, w_all, volume, nu=1.0):
+    """[H - w^2 I + i w nu(w)] x(w) = Xi, M*_na(w) = -(1/V) Xi^T x(w)."""
+    nu_of = nu if callable(nu) else (lambda w: nu)
+    Hc = H.tocsc().astype(complex)
+    n = Hc.shape[0]
+    eye = sp.identity(n, format="csc", dtype=complex)
+    b = xi.astype(complex)
+    m_na = np.empty(w_all.size, dtype=complex)
+
+    for k, w in enumerate(w_all):
+        A = (Hc + (-w ** 2 + 1j * w * nu_of(w)) * eye).tocsc()
+        x = spla.splu(A, permc_spec="MMD_AT_PLUS_A").solve(b)
+        m_na[k] = -(xi @ x) / volume
+
+    G_p = m_na.real
+    G_dp = m_na.imag
+    return G_p, G_dp
+
+def save_moduli(paths, w_all, G_p, G_dp, affine_all):
+    np.save(paths.gp, np.column_stack([w_all, G_p]))
+    np.save(paths.gdp, np.column_stack([w_all, G_dp]))
+
+    if affine_all:
+        cols = [w_all, G_p, G_dp]
+        names = ["omega", "Mp_nonaffine", "Mdp_nonaffine"]
+        for ch, m_aff in affine_all.items():
+            cols.extend([np.full_like(w_all, m_aff), m_aff + G_p, G_dp])
+            names.extend([f"M_affine_{ch}", f"Mp_total_{ch}", f"Mdp_total_{ch}"])
+        np.savetxt(paths.moduli_csv, np.column_stack(cols), delimiter=",", header=",".join(names), comments="# ")
+
 
 def response(omega, lam, gamma, volume):
     """Non-affine part for nu = 1."""
@@ -68,8 +100,12 @@ def response(omega, lam, gamma, volume):
     return Gp, Gdp
 
 
-def build_report(lam, gamma, codes, affine_by_channel):
-    report = {"affine": affine_by_channel, "modes": {}}
+def build_report(solver, affine_by_channel, lam=None, gamma=None, codes=None):
+    report = {"solver": solver, "affine": affine_by_channel}
+    if solver == "resolvent":
+        return report
+
+    report["modes"] = {}
     for code, name in CLASS_NAMES.items():
         sel = codes == code
         report["modes"][name] = {
@@ -80,38 +116,31 @@ def build_report(lam, gamma, codes, affine_by_channel):
     return report
 
 
-def compute(cfg, paths):
-    volume, swp, gamma0 = load_data(paths)
-    codes = classify(swp, cfg.zero_tol, cfg.finite_size_cut)
-
-    if cfg.legacy_gamma_fix:
-        gamma_p = modif_gamma(swp, gamma0, threshold=1.01)
-        s, gamma_dp = swp[:-1], modif_gamma(swp[:-1], gamma0[:-1], threshold=1.0)
-    else:
-        keep = codes != ZERO
-        swp_p, gamma_p = swp[keep], gamma0[keep]
-        s, gamma_dp = swp_p, gamma_p
-
+def compute(cfg, paths, H=None, xi=None, nu=1.0):
     w_all = np.exp(-15 + 0.1 * np.arange(1, 216))
-    G_p, _ = response(w_all, swp_p, gamma_p, volume)
-    _, G_dp = response(w_all, s, gamma_dp, volume)
-
     affine_all = read_affine_all(paths.stress_response, cfg.units, cfg.channels)
-    report = build_report(swp, gamma0, codes, affine_all)
+
+    if cfg.solver == "resolvent":
+        volume = float(np.atleast_1d(np.loadtxt(paths.volume))[0])
+        G_p, G_dp = resolvent_response(H, xi, w_all, volume, nu=nu)
+        report = build_report(cfg.solver, affine_all)
+    else:
+        volume, swp, gamma0 = load_data(paths)
+        codes = classify(swp, cfg.zero_tol, cfg.finite_size_cut)
+
+        if cfg.legacy_gamma_fix:
+            gamma_p = modif_gamma(swp, gamma0, threshold=1.01)
+            s, gamma_dp = swp[:-1], modif_gamma(swp[:-1], gamma0[:-1], threshold=1.0)
+        else:
+            keep = codes != ZERO
+            swp_p, gamma_p = swp[keep], gamma0[keep]
+            s, gamma_dp = swp_p, gamma_p
+
+        G_p, _ = response(w_all, swp_p, gamma_p, volume)
+        _, G_dp = response(w_all, s, gamma_dp, volume)
+        report = build_report(cfg.solver, affine_all, swp, gamma0, codes)
+        np.save(paths.mode_class, codes)
 
     with open(paths.modes_report, "w") as f:
         yaml.safe_dump(report, f, sort_keys=False)
-
-    # save for non-affine part
-    np.save(paths.gp, np.column_stack([w_all, G_p]))
-    np.save(paths.gdp, np.column_stack([w_all, G_dp]))
-    np.save(paths.mode_class, codes)
-
-    # separated save affine / non-affine / total for each channel
-    if affine_all:
-        cols = [w_all, G_p, G_dp]
-        names = ["omega", "Mp_nonaffine", "Mdp_nonaffine"]
-        for ch, m_aff in affine_all.items():
-            cols.extend([np.full_like(w_all, m_aff), m_aff + G_p, G_dp])
-            names.extend([f"M_affine_{ch}", f"Mp_total_{ch}", f"Mdp_total_{ch}"])
-        np.savetxt(paths.moduli_csv, np.column_stack(cols), delimiter=",", header=",".join(names), comments="# ")
+    save_moduli(paths, w_all, G_p, G_dp, affine_all)
