@@ -9,7 +9,7 @@ import yaml
 
 from nald.engine.datafile import check_consistency, describe, read_header
 from nald.engine.lammps_runner import find_lammps, run_lammps
-from nald.engine.scripts import build_pipeline, commands_sh
+from nald.engine.scripts import build_pipeline
 from nald.utils import git_state, sha256_file, sha256_text
 
 
@@ -55,8 +55,6 @@ def prepare(cfg, raw, run_dir, hdr=None, **extra):
     for name, text in scripts.items():
         with open(os.path.join(inputs, name), "w") as f:
             f.write(text)
-    with open(os.path.join(run_dir, "commands.sh"), "w") as f:
-        f.write(commands_sh(cfg, jobs))
 
     save_provenance(
         run_dir, cfg, raw, **extra,

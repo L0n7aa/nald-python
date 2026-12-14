@@ -49,16 +49,3 @@ def build_pipeline(cfg, raw_dir="raw", system_in="inputs/system.in"):
     jobs.append(Job("affine", "inputs/affine.in", f"{raw_dir}/log.affine", cfg.n_procs, {"datafile": data}))
     jobs.append(Job("hessian", "inputs/hessian.in", f"{raw_dir}/log.hessian", cfg.n_procs, {"datafile": data}))
     return scripts, jobs
-
-
-def commands_sh(cfg, jobs):
-    exe = cfg.lammps_exe or "lmp"
-    prefix = f"mpirun -np {cfg.n_procs} " if cfg.n_procs > 1 else ""
-    lines = ["#!/bin/sh",
-             "# Run from anywhere:  sh commands.sh      (LMP=/path/to/lmp to choose the executable)",
-             'cd "$(dirname "$0")" || exit 1',
-             f"LMP=${{LMP:-{exe}}}"]
-    for j in jobs:
-        var = "".join(f" -var {k} {v}" for k, v in j.variables.items())
-        lines.append(f"{prefix}$LMP -in {j.script} -log {j.log}{var}")
-    return "\n".join(lines) + "\n"
