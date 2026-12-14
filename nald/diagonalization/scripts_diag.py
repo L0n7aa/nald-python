@@ -10,17 +10,20 @@ def get_hessian(cfg, paths):
     print("Data saved in hessian.npy successfully")
 
 def diagonalization(cfg, paths):
-    print("Loading Hessian...")
-    hessian = load_hessian(paths.hessian_npy)
+    if cfg.solver == "spectral":
+        print("Loading Hessian...")
+        hessian = load_hessian(paths.hessian_npy)
 
-    print("Diagonalizing...")
-    [eigenvalues, eigenvectors] = diagonalizing(hessian, paths.eigenvalues)
-    del hessian
+        print("Diagonalizing...")
+        [eigenvalues, eigenvectors] = diagonalizing(hessian, paths.eigenvalues)
+        del hessian
 
-    print("Calculations gamma...")
-    gamma(eigenvalues, eigenvectors, paths.eigen_gamma, paths.gamma, paths.af, cfg.n_molecules, cfg.n_atoms, cfg.dim)
+        print("Calculations gamma...")
+        gamma(eigenvalues, eigenvectors, paths.eigen_gamma, paths.gamma, paths.af, cfg.n_molecules, cfg.n_atoms, cfg.dim)
 
-    print("Data saved successfully")
+        print("Data saved successfully")
+    else:
+        print("Resolvent solver : skip diagonalization step")
 
 def main(cfg, paths):
     get_hessian(cfg, paths)
