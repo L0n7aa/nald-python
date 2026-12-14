@@ -1,7 +1,5 @@
 import os
 import numpy as np
-import scipy.sparse as sp
-import scipy.sparse.linalg as spla
 import yaml
 
 ZERO, STABLE, FINITE_SIZE, UNSTABLE = 0, 1, 2, 3
@@ -57,23 +55,30 @@ def read_affine_all(path, units, channels):
     factor = PRESSURE_TO_ENERGY_DENSITY[units]
     return {ch: table[ch][ch] * factor for ch in channels if ch in table}
 
+
+def _read_xi(xi_path):
+    data = np.genfromtxt(xi_path, skip_header=9, usecols=(1, 2, 3))
+    return data.ravel()
+
+
 def resolvent_response(H, xi, w_all, volume, nu=1.0):
     """[H - w^2 I + i w nu(w)] x(w) = Xi, M*_na(w) = -(1/V) Xi^T x(w)."""
     nu_of = nu if callable(nu) else (lambda w: nu)
-    Hc = H.tocsc().astype(complex)
+    Hc = np.asarray(H, dtype=complex)
     n = Hc.shape[0]
-    eye = sp.identity(n, format="csc", dtype=complex)
+    eye = np.eye(n, dtype=complex)
     b = xi.astype(complex)
     m_na = np.empty(w_all.size, dtype=complex)
 
     for k, w in enumerate(w_all):
-        A = (Hc + (-w ** 2 + 1j * w * nu_of(w)) * eye).tocsc()
-        x = spla.splu(A, permc_spec="MMD_AT_PLUS_A").solve(b)
+        A = Hc + (-w ** 2 + 1j * w * nu_of(w)) * eye
+        x = np.linalg.solve(A, b)
         m_na[k] = -(xi @ x) / volume
 
     G_p = m_na.real
     G_dp = m_na.imag
     return G_p, G_dp
+
 
 def save_moduli(paths, w_all, G_p, G_dp, affine_all):
     np.save(paths.gp, np.column_stack([w_all, G_p]))
@@ -116,13 +121,15 @@ def build_report(solver, affine_by_channel, lam=None, gamma=None, codes=None):
     return report
 
 
-def compute(cfg, paths, H=None, xi=None, nu=1.0):
+def compute(cfg, paths):
     w_all = np.exp(-15 + 0.1 * np.arange(1, 216))
     affine_all = read_affine_all(paths.stress_response, cfg.units, cfg.channels)
 
     if cfg.solver == "resolvent":
         volume = float(np.atleast_1d(np.loadtxt(paths.volume))[0])
-        G_p, G_dp = resolvent_response(H, xi, w_all, volume, nu=nu)
+        xi = _read_xi(paths.af)
+        H = np.load(paths.hessian_npy)
+        G_p, G_dp = resolvent_response(H, xi, w_all, volume)
         report = build_report(cfg.solver, affine_all)
     else:
         volume, swp, gamma0 = load_data(paths)
