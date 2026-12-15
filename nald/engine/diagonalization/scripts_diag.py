@@ -1,5 +1,5 @@
-from nald.diagonalization.hessian import organize, symetrizing
-from nald.diagonalization.diagonalization import load_hessian, diagonalizing, gamma
+from nald.engine.diagonalization.hessian import organize, symetrizing
+from nald.engine.diagonalization.diagonalization import load_hessian, diagonalizing, gamma
 
 # TODO code another type of solver for later
 

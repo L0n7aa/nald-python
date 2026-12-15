@@ -8,7 +8,7 @@ from datetime import datetime
 import yaml
 
 from nald.engine.datafile import check_consistency, describe, read_header
-from nald.engine.lammps_runner import find_lammps, run_lammps
+from nald.executor.lammps_runner import find_lammps, run_lammps
 from nald.engine.scripts import build_pipeline
 from nald.utils import git_state, sha256_file, sha256_text
 

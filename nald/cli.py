@@ -27,8 +27,8 @@ def run_single(cfg, raw, index=0):
 
     from nald.model.structure import structure
     from nald.engine.lammps_scripts import main as lmp_scripts
-    from nald.diagonalization.scripts_diag import main as diag
-    from nald.modulus.modulus import compute as mod
+    from nald.engine.diagonalization.scripts_diag import main as diag
+    from nald.engine.modulus.modulus import compute as mod
 
     hdr, paths = new_run(cfg)
     if cfg.generate:
